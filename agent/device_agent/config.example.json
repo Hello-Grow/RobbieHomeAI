@@ -1,0 +1,9 @@
+{
+  "server_url": "http://SURFACE-LAN-IP:8000",
+  "api_key": "initial-registration-key-only",
+  "device_id": "mac-m5",
+  "device_name": "Mac M5",
+  "capabilities": ["open_url", "open_application", "system_info"],
+  "allowed_applications": {"Safari": "/Applications/Safari.app", "Unity": "/Applications/Unity/Hub/Editor/Unity.app"},
+  "workspace": "/Users/you/HomeAIWorkspace"
+}

@@ -1,0 +1,71 @@
+# Home AI
+
+A private, local-first home assistant coordinator. The Surface runs the API, database and scheduled jobs; every other device uses its browser or optional lightweight device agent. No cloud model is required: when Ollama is not configured, Home AI still provides the dashboard, unified local notification store, tasks, device presence, briefing and fact-only summaries.
+
+## What is included now
+
+- FastAPI + SQLite coordinator with API-key authentication and per-device hashed tokens
+- React responsive dashboard for desktop, iPad and iPhone browsers
+- Device registration + heartbeat protocol, with a conservative agent that never executes shell commands
+- Unified notification, task, integration-settings, chat, daily briefing and data-deletion APIs
+- Ollama-compatible provider abstraction and a reliable no-model fallback
+- Scheduler-based notification retention cleanup, plus audit-ready safe-tool definitions
+- Tests for authentication, device identity, notifications, tasks and briefing
+
+Email, Slack and Discord are **configuration-ready but not connected yet**. That is intentional: OAuth application IDs, redirect URLs, bot installation and their encrypted credential storage must be created with your own accounts. Home AI will never ask for your mail password or scrape a service.
+
+## First run on the Surface (Windows)
+
+1. Install Python 3.12 or newer and Node.js 20 or newer. During Python installation, check **Add Python to PATH**.
+2. Copy `.env.example` to `.env`. Set `HOME_AI_API_KEY` to a long random value. Do not share or commit it. Add your reserved Surface LAN address to `HOME_AI_ALLOWED_ORIGINS` (for example `http://192.168.1.50:5173`) so browser clients can call the API.
+3. In PowerShell, from this project folder:
+
+   ```powershell
+   cd backend
+   py -3.12 -m venv .venv
+   .\.venv\Scripts\Activate.ps1
+   pip install -r requirements.txt
+   uvicorn app.main:app --host 0.0.0.0 --port 8000
+   ```
+
+   `0.0.0.0` makes the service available only through your local network interface; protect it with Windows Firewall and never port-forward it on your router. For first testing, use `--host 127.0.0.1`.
+
+4. In a second terminal:
+
+   ```powershell
+   cd frontend
+   npm install
+   npm run dev -- --host 0.0.0.0
+   ```
+
+5. On the Surface, open `http://localhost:5173`. On your Mac/iPhone/iPad, open `http://SURFACE-LAN-IP:5173`. The dashboard automatically uses that same host on API port 8000. Enter the API key once; it stays only in that browser's local storage.
+
+## Optional local AI
+
+Install [Ollama](https://ollama.com/) on the Surface, select a model that fits its hardware, then set `HOME_AI_OLLAMA_MODEL` in `.env` (for example, the exact name returned by `ollama list`). Restart the API. Home AI detects availability at `/api/health`; it never sends your messages to a cloud AI provider.
+
+## Add a device agent
+
+1. Copy `agent/device_agent/config.example.json` to a private `config.json` on that device.
+2. Set `server_url` to `http://SURFACE-LAN-IP:8000` and paste the same initial API key. Restrict `allowed_applications` and `workspace` before adding any future action handlers.
+3. Create a Python environment, install `agent/requirements.txt`, then run `python -m device_agent.main /path/to/config.json` from `agent/`.
+4. After the first registration, remove `api_key` from the agent config if you wish. Its generated token is stored beside the config and is used for heartbeats.
+
+## Integrations: safe next steps
+
+Create separate OAuth apps/bots under your own Email provider, Slack and Discord developer consoles. Use the smallest scopes: read-only and only selected folders/channels/servers. Store client credentials outside Git (in `.env` or an OS secrets manager). The current `PUT /api/integrations/{email|slack|discord}` endpoint saves non-secret configuration, so OAuth callback/token encryption should be added before any real credentials are persisted.
+
+## Validation
+
+```bash
+cd backend
+pytest
+```
+
+## API and safety notes
+
+- All `/api/*` data endpoints require `X-API-Key`; `/api/health` intentionally does not reveal private data.
+- Device heartbeats require a unique `X-Device-Token`, stored hashed in SQLite.
+- `DELETE /api/data` deletes all Home AI records locally. It does not revoke external OAuth access; revoke that through the provider too.
+- No endpoint can run a shell command. Future actions must go through a typed, authorized, audited command queue with a user approval state.
+- Before daily use, reserve the Surface's LAN IP in your router and configure its firewall to accept port 8000/5173 only from the private network.

@@ -1,0 +1,9 @@
+services:
+  home-ai:
+    build: ./backend
+    env_file: .env
+    ports:
+      - "127.0.0.1:8000:8000" # Change to 0.0.0.0 only on a trusted LAN.
+    volumes:
+      - ./backend/data:/app/data
+
