@@ -1,0 +1,7 @@
+{
+  "server_url": "http://192.168.12.113:8000",
+  "api_key": "8372hd73sk83",
+  "device_id": "macbook",
+  "device_name": "My MacBook",
+  "capabilities": ["open_url", "open_application", "system_info"]
+}

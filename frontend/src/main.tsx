@@ -1,14 +1,39 @@
-import {useEffect, useState} from 'react'; import {createRoot} from 'react-dom/client'; import {api, key, streamChat} from './api'; import './styles.css';
-type Item={id:number;source:string;sender:string;title:string;body:string;importance:number;read:boolean;timestamp:string};
-function App(){
- const [apiKey,setApiKey]=useState(key()); const [draftKey,setDraftKey]=useState(''); const [items,setItems]=useState<Item[]>([]); const [devices,setDevices]=useState<any[]>([]); const [tasks,setTasks]=useState<any[]>([]); const [prompt,setPrompt]=useState(''); const [answer,setAnswer]=useState(''); const [error,setError]=useState(''); const [generating,setGenerating]=useState(false);
- const refresh=async()=>{try{const [n,d,t]=await Promise.all([api('/api/notifications'),api('/api/devices'),api('/api/tasks')]);setItems(n);setDevices(d);setTasks(t);setError('')}catch(e){setError(e instanceof Error?e.message:'Could not connect')}};
- useEffect(()=>{if(apiKey) refresh()},[apiKey]);
- if(!apiKey)return <main className="login"><h1>HOME AI</h1><p>Your private home assistant</p><input type="password" placeholder="Server API key" value={draftKey} onChange={e=>setDraftKey(e.target.value)}/><button onClick={()=>{localStorage.setItem('home-ai-key',draftKey);setApiKey(draftKey)}}>Connect</button></main>;
- const chat=async()=>{if(!prompt||generating)return; try{setGenerating(true);setAnswer('');const reader=(await streamChat(prompt)).getReader();const decoder=new TextDecoder();while(true){const {value,done}=await reader.read();if(done)break;setAnswer(previous=>previous+decoder.decode(value,{stream:true}))}}catch(e){setAnswer(e instanceof Error?e.message:'Unable to reach Home AI.')}finally{setGenerating(false)}};
- return <main><header><div><small>LOCAL-FIRST PERSONAL ASSISTANT</small><h1>HOME AI</h1></div><div className="status"><i/> Server online · {devices.length} devices</div></header>{error&&<p className="error">{error}</p>}
- <section className="grid"><article className="today"><h2>Today</h2><p>{items.filter(x=>x.importance>0).length} important items need attention</p><h3>Upcoming tasks</h3>{tasks.filter(x=>!x.completed).map(t=><p key={t.id}>□ {t.title}</p>)||<p>Nothing scheduled.</p>}</article>
- <article className="chat"><h2>Ask Home AI</h2>{generating&&<div className="generating"><span className="spinner"/> Generating response…</div>}<p className="answer">{answer||(!generating&&'Ask about your day, devices, Slack, Discord, or email.')}</p><div><input value={prompt} disabled={generating} onChange={e=>setPrompt(e.target.value)} onKeyDown={e=>e.key==='Enter'&&chat()} placeholder="What's important?"/><button disabled={generating} onClick={chat}>{generating?'Thinking…':'Send'}</button></div></article>
- <article><h2>Devices</h2>{devices.map(d=><p key={d.id}><b>{d.name}</b><br/><span>{d.operating_system} · seen {new Date(d.last_seen).toLocaleString()}</span></p>)}{!devices.length&&<p>Register an agent to see devices.</p>}</article></section>
- <section><div className="section-head"><h2>Unified inbox</h2><button onClick={refresh}>Refresh</button></div><nav>All · Important · Email · Slack · Discord · Unread</nav>{items.map(n=><article className="notice" key={n.id}><b className={'tag '+n.source}>{n.source}</b><div><strong>{n.title}</strong><p>{n.sender} · {n.body}</p></div><time>{new Date(n.timestamp).toLocaleString()}</time></article>)}{!items.length&&<p className="empty">No notifications yet. Connect an authorized integration or add a system notification.</p>}</section></main>}
+import { FormEvent, useEffect, useState } from 'react';
+import { createRoot } from 'react-dom/client';
+import { api, key, streamChat } from './api';
+import './styles.css';
+
+type NotificationItem = { id:number; source:string; sender:string; title:string; body:string; timestamp:string };
+type Task = { id:number; title:string; due_at:string | null; completed:boolean };
+type Briefing = { prose:string };
+
+function App() {
+  const [apiKey, setApiKey] = useState(key()); const [draftKey, setDraftKey] = useState('');
+  const [items, setItems] = useState<NotificationItem[]>([]); const [devices, setDevices] = useState<any[]>([]);
+  const [tasks, setTasks] = useState<Task[]>([]); const [briefing, setBriefing] = useState<Briefing | null>(null);
+  const [capture, setCapture] = useState(''); const [dueAt, setDueAt] = useState('');
+  const [prompt, setPrompt] = useState(''); const [answer, setAnswer] = useState('');
+  const [error, setError] = useState(''); const [generating, setGenerating] = useState(false);
+
+  const refresh = async () => { try {
+    const [notifications, registeredDevices, openTasks, today] = await Promise.all([api('/api/notifications'), api('/api/devices'), api('/api/tasks'), api('/api/briefing/today')]);
+    setItems(notifications); setDevices(registeredDevices); setTasks(openTasks); setBriefing(today); setError('');
+  } catch (reason) { setError(reason instanceof Error ? reason.message : 'Could not connect'); } };
+  useEffect(() => { if (apiKey) refresh(); }, [apiKey]);
+
+  const addTask = async (event: FormEvent) => { event.preventDefault(); if (!capture.trim()) return; try {
+    await api('/api/tasks', {method:'POST', body:JSON.stringify({title:capture.trim(), due_at:dueAt || null})}); setCapture(''); setDueAt(''); await refresh();
+  } catch (reason) { setError(reason instanceof Error ? reason.message : 'Unable to save task'); } };
+  const completeTask = async (id: number) => { try { await api(`/api/tasks/${id}/complete`, {method:'POST'}); await refresh(); } catch (reason) { setError(reason instanceof Error ? reason.message : 'Unable to update task'); } };
+  const chat = async () => { if (!prompt || generating) return; try { setGenerating(true); setAnswer(''); const reader=(await streamChat(prompt)).getReader(); const decoder=new TextDecoder(); while(true) { const {value,done}=await reader.read(); if(done) break; setAnswer(previous=>previous+decoder.decode(value,{stream:true})); } } catch(reason) { setAnswer(reason instanceof Error ? reason.message : 'Unable to reach Home AI.'); } finally { setGenerating(false); } };
+
+  if (!apiKey) return <main className="login"><h1>HOME AI</h1><p>Your private home assistant</p><input type="password" placeholder="Server API key" value={draftKey} onChange={event=>setDraftKey(event.target.value)}/><button onClick={()=>{localStorage.setItem('home-ai-key',draftKey);setApiKey(draftKey)}}>Connect</button></main>;
+  const openTasks=tasks.filter(task=>!task.completed);
+  return <main><header><div><small>LOCAL-FIRST PERSONAL ASSISTANT</small><h1>HOME AI</h1></div><div className="status"><i/> Server online · {devices.length} devices</div></header>{error&&<p className="error">{error}</p>}
+    <section className="grid"><article className="today"><h2>Today</h2><p className="briefing">{briefing?.prose||'Loading your briefing…'}</p><h3>Upcoming tasks</h3>{openTasks.length?openTasks.slice(0,4).map(task=><p className="task-row" key={task.id}><button className="check" onClick={()=>completeTask(task.id)} aria-label={`Complete ${task.title}`}>✓</button><span>{task.title}{task.due_at&&<small>Due {new Date(task.due_at).toLocaleString()}</small>}</span></p>):<p className="empty">Nothing scheduled. Capture your first task below.</p>}</article>
+      <article className="chat"><h2>Ask Home AI</h2>{generating&&<div className="generating"><span className="spinner"/> Generating response…</div>}<p className="answer">{answer||(!generating&&'Ask about your day, devices, Slack, Discord, or email.')}</p><div><input value={prompt} disabled={generating} onChange={event=>setPrompt(event.target.value)} onKeyDown={event=>event.key==='Enter'&&chat()} placeholder="What's important?"/><button disabled={generating} onClick={chat}>{generating?'Thinking…':'Send'}</button></div></article>
+      <article><h2>Devices</h2>{devices.map(device=><p key={device.id}><b>{device.name}</b><br/><span>{device.operating_system} · seen {new Date(device.last_seen).toLocaleString()}</span></p>)}{!devices.length&&<p>Register an agent to see devices.</p>}</article></section>
+    <section className="capture-panel"><div><small>QUICK CAPTURE</small><h2>What do you need to remember?</h2></div><form onSubmit={addTask}><input value={capture} onChange={event=>setCapture(event.target.value)} placeholder="e.g. Finish biology worksheet"/><input className="due" type="datetime-local" value={dueAt} onChange={event=>setDueAt(event.target.value)} aria-label="Optional due date"/><button>Add task</button></form></section>
+    <section><div className="section-head"><h2>Unified inbox</h2><button onClick={refresh}>Refresh</button></div><nav>All · Important · Email · Slack · Discord · Unread</nav>{items.map(item=><article className="notice" key={item.id}><b className={'tag '+item.source}>{item.source}</b><div><strong>{item.title}</strong><p>{item.sender} · {item.body}</p></div><time>{new Date(item.timestamp).toLocaleString()}</time></article>)}{!items.length&&<p className="empty">No notifications yet. Connect an authorized integration or add a system notification.</p>}</section></main>;
+}
 createRoot(document.getElementById('root')!).render(<App/>);
