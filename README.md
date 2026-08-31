@@ -53,7 +53,41 @@ Install [Ollama](https://ollama.com/) on the Surface, select a model that fits i
 
 ## Integrations: safe next steps
 
-Create separate OAuth apps/bots under your own Email provider, Slack and Discord developer consoles. Use the smallest scopes: read-only and only selected folders/channels/servers. Store client credentials outside Git (in `.env` or an OS secrets manager). The current `PUT /api/integrations/{email|slack|discord}` endpoint saves non-secret configuration, so OAuth callback/token encryption should be added before any real credentials are persisted.
+Create separate OAuth apps/bots under your own Email provider, Slack and Discord developer consoles. Use the smallest scopes: read-only and only selected folders/channels/servers. Store client credentials outside Git (in `.env` or an OS secrets manager). Gmail OAuth is implemented below; Slack and Discord remain configuration-only until their OAuth flows are added.
+
+### Gmail (read-only) setup
+
+Home AI's Gmail connector requests only `gmail.readonly`. It never sends, deletes, marks Gmail mail as read, or stores your Google password. Its encrypted local credential allows later manual syncs without re-entering your password.
+
+1. In Google Cloud Console, create/select a personal project and enable **Gmail API**.
+2. Configure the OAuth consent screen. While the app is in testing, add your own Gmail address as a test user.
+3. Create an **OAuth client ID** of type **Web application**. Add this exact Authorized redirect URI:
+
+   ```text
+   http://localhost:8000/api/integrations/email/gmail/callback
+   ```
+
+4. On the Surface, add the Google client ID and client secret to the root `.env`. Generate a local encryption key inside the activated backend environment and copy its output into `.env`:
+
+   ```powershell
+   python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+   ```
+
+   ```text
+   HOME_AI_GMAIL_CLIENT_ID=...
+   HOME_AI_GMAIL_CLIENT_SECRET=...
+   HOME_AI_GMAIL_REDIRECT_URI=http://localhost:8000/api/integrations/email/gmail/callback
+   HOME_AI_ENCRYPTION_KEY=...
+   ```
+
+5. Install the newly added dependency and restart the backend:
+
+   ```powershell
+   python -m pip install -r requirements.txt
+   python -m uvicorn app.main:app --host 0.0.0.0 --port 8000
+   ```
+
+6. On the **Surface itself**, open `http://localhost:5173`, choose **Connect Gmail**, complete Google's consent screen, then return to the dashboard and select **Sync Gmail**. The callback uses `localhost`, so do this on the Surface—not a Mac/iPhone/iPad browser.
 
 ## Validation
 

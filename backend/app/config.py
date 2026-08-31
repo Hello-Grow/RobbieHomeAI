@@ -10,6 +10,10 @@ class Settings(BaseSettings):
     allowed_origins: str = "http://localhost:5173"
     ollama_url: str = "http://127.0.0.1:11434"
     ollama_model: str = ""
+    gmail_client_id: str = ""
+    gmail_client_secret: str = ""
+    gmail_redirect_uri: str = "http://localhost:8000/api/integrations/email/gmail/callback"
+    encryption_key: str = ""
     device_workspace: Path = Path.home() / "HomeAIWorkspace"
     notification_retention_days: int = 30
     heartbeat_seconds: int = 60
@@ -22,4 +26,3 @@ class Settings(BaseSettings):
 @lru_cache
 def get_settings() -> Settings:
     return Settings()
-
