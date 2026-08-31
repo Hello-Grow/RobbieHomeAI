@@ -14,8 +14,9 @@ class SummaryService:
             query = query.where(Notification.timestamp >= since)
         items = list(db.scalars(query.limit(50)))
         important = [self._item(n) for n in items if n.importance > 0]
+        headlines = "; ".join(f"{item.source}: {item.title}" for item in items[:5])
         return {
-            "summary": f"FACT: {len(items)} matching notifications, including {len(important)} marked important.",
+            "summary": f"FACT: {len(items)} matching notifications, including {len(important)} marked important." + (f" Recent items: {headlines}." if headlines else ""),
             "important_items": important,
             "action_items": [],
             "questions": [],
@@ -26,4 +27,3 @@ class SummaryService:
     @staticmethod
     def _item(n: Notification) -> dict:
         return {"source": n.source, "sender": n.sender, "title": n.title, "timestamp": n.timestamp.isoformat(), "url": n.url}
-

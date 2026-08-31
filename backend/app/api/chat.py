@@ -9,6 +9,7 @@ from ..models.message import ConversationMessage
 from ..security.auth import require_api_key
 from ..services.ai.provider import OllamaProvider
 from ..services.ai.summary import SummaryService
+from ..services.context import build_assistant_context
 
 router = APIRouter(prefix="/api/chat", tags=["chat"], dependencies=[Depends(require_api_key)])
 
@@ -25,7 +26,7 @@ async def chat(body: ChatIn, db: Session = Depends(get_db)):
     else:
         provider = OllamaProvider()
         if await provider.available():
-            answer = await provider.chat("You are a private home assistant. Do not claim facts not supplied. User: " + body.message)
+            answer = await provider.chat(build_assistant_context(db) + "\n\nYou are a private home assistant. Answer the user's question using only the factual context above. Clearly say when the context has no answer; do not invent events, people, or message contents.\n\nUser: " + body.message)
         else:
             answer = "Your local AI model is not configured. I can still show your tasks, notifications, and device status."
     db.add(ConversationMessage(role="assistant", content=answer)); db.commit()
@@ -52,7 +53,8 @@ async def stream_chat(body: ChatIn, db: Session = Depends(get_db)):
             else:
                 provider = OllamaProvider()
                 if await provider.available():
-                    async for chunk in provider.chat_stream("You are a private home assistant. Do not claim facts not supplied. User: " + body.message):
+                    prompt = build_assistant_context(db) + "\n\nYou are a private home assistant. Answer the user's question using only the factual context above. Clearly say when the context has no answer; do not invent events, people, or message contents.\n\nUser: " + body.message
+                    async for chunk in provider.chat_stream(prompt):
                         answer_parts.append(chunk); yield chunk
                 else:
                     answer = "Your local AI model is not configured. I can still show your tasks, notifications, and device status."
