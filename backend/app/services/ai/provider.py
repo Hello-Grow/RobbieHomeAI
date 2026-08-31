@@ -1,3 +1,5 @@
+import json
+from collections.abc import AsyncIterator
 from typing import Protocol
 import httpx
 from ...config import get_settings
@@ -29,3 +31,16 @@ class OllamaProvider:
             response.raise_for_status()
             return response.json()["response"]
 
+    async def chat_stream(self, prompt: str) -> AsyncIterator[str]:
+        """Yield Ollama's fragments immediately rather than waiting for completion."""
+        settings = get_settings()
+        if not settings.ollama_model:
+            raise RuntimeError("No local model configured")
+        async with httpx.AsyncClient(timeout=90) as client:
+            async with client.stream("POST", f"{settings.ollama_url}/api/generate", json={"model": settings.ollama_model, "prompt": prompt, "stream": True}) as response:
+                response.raise_for_status()
+                async for line in response.aiter_lines():
+                    if line:
+                        chunk = json.loads(line).get("response", "")
+                        if chunk:
+                            yield chunk

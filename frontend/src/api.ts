@@ -5,3 +5,9 @@ export const api = async (path: string, options: RequestInit = {}) => {
   const r = await fetch(base + path, { ...options, headers: {'X-API-Key':key(), 'Content-Type':'application/json', ...(options.headers || {})} });
   if (!r.ok) throw new Error((await r.json().catch(()=>({detail:r.statusText}))).detail || r.statusText); return r.json();
 };
+
+export const streamChat = async (message: string) => {
+  const response = await fetch(base + '/api/chat/stream', {method:'POST', headers:{'X-API-Key':key(), 'Content-Type':'application/json'}, body:JSON.stringify({message})});
+  if (!response.ok || !response.body) throw new Error((await response.text()) || response.statusText);
+  return response.body;
+};
