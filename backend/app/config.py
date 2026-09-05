@@ -14,6 +14,8 @@ class Settings(BaseSettings):
     gmail_client_secret: str = ""
     gmail_redirect_uri: str = "http://localhost:8000/api/integrations/email/gmail/callback"
     encryption_key: str = ""
+    tts_model_dir: Path = Path("./models/kokoro")
+    tts_voice: str = "af_heart"
     device_workspace: Path = Path.home() / "HomeAIWorkspace"
     notification_retention_days: int = 30
     heartbeat_seconds: int = 60

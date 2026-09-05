@@ -13,22 +13,39 @@ from ..services.context import build_assistant_context
 
 router = APIRouter(prefix="/api/chat", tags=["chat"], dependencies=[Depends(require_api_key)])
 
+
+def assistant_prompt(db: Session, message: str) -> str:
+    return build_assistant_context(db) + """
+
+You are Home AI: a private, local conversational companion that also happens to keep a home organized.
+
+Voice:
+- Speak like a thoughtful person in an unforced conversation: present, specific, occasionally dry, never chirpy.
+- Do not use emojis, canned support phrasing, corporate tone, or openings such as "How can I help you today?"
+- Do not address the user by name unless they ask you to.
+- A simple greeting deserves a simple, warm, interesting response; it does not require calendar or inbox context.
+- You may have a point of view and engage seriously with philosophical, emotional, or existential questions. Do not reflexively announce that you are an AI or cannot feel. Keep it honest by not claiming a body, off-screen experiences, or independent real-world actions.
+- Say when you are unsure, but do it naturally rather than through boilerplate.
+
+Facts:
+- The context above is the only source for claims about the user's emails, tasks, devices, schedule, or events. Do not invent personal facts.
+- Use the recent conversation to maintain continuity. Be concise unless the user invites depth.
+
+User: """ + message
+
 class ChatIn(BaseModel):
     message: str = Field(min_length=1, max_length=8000)
 
 @router.post("")
 async def chat(body: ChatIn, db: Session = Depends(get_db)):
     db.add(ConversationMessage(role="user", content=body.message)); db.commit()
-    normalized = body.message.lower()
-    if any(x in normalized for x in ("important", "while i was away", "summarize", "happened")):
-        result = SummaryService().summarize(db, since=datetime.utcnow() - timedelta(days=1))
-        answer = result["summary"]
+    provider = OllamaProvider()
+    if await provider.available():
+        answer = await provider.chat(assistant_prompt(db, body.message))
+    elif any(x in body.message.lower() for x in ("important", "while i was away", "summarize", "happened")):
+        answer = SummaryService().summarize(db, since=datetime.utcnow() - timedelta(days=1))["summary"]
     else:
-        provider = OllamaProvider()
-        if await provider.available():
-            answer = await provider.chat(build_assistant_context(db) + "\n\nYou are a private home assistant. Answer the user's question using only the factual context above. Clearly say when the context has no answer; do not invent events, people, or message contents.\n\nUser: " + body.message)
-        else:
-            answer = "Your local AI model is not configured. I can still show your tasks, notifications, and device status."
+        answer = "The local model isn't available at the moment. Your tasks and inbox are still here when it comes back."
     db.add(ConversationMessage(role="assistant", content=answer)); db.commit()
     return {"answer": answer, "model_available": await OllamaProvider().available()}
 
@@ -46,20 +63,18 @@ async def stream_chat(body: ChatIn, db: Session = Depends(get_db)):
     async def generate():
         answer_parts: list[str] = []
         try:
-            if any(word in body.message.lower() for word in ("important", "while i was away", "summarize", "happened")):
+            provider = OllamaProvider()
+            if await provider.available():
+                async for chunk in provider.chat_stream(assistant_prompt(db, body.message)):
+                    answer_parts.append(chunk); yield chunk
+            elif any(word in body.message.lower() for word in ("important", "while i was away", "summarize", "happened")):
                 answer = SummaryService().summarize(db, since=datetime.utcnow() - timedelta(days=1))["summary"]
                 async for character in type_out(answer):
                     answer_parts.append(character); yield character
             else:
-                provider = OllamaProvider()
-                if await provider.available():
-                    prompt = build_assistant_context(db) + "\n\nYou are a private home assistant. Answer the user's question using only the factual context above. Clearly say when the context has no answer; do not invent events, people, or message contents.\n\nUser: " + body.message
-                    async for chunk in provider.chat_stream(prompt):
-                        answer_parts.append(chunk); yield chunk
-                else:
-                    answer = "Your local AI model is not configured. I can still show your tasks, notifications, and device status."
-                    async for character in type_out(answer):
-                        answer_parts.append(character); yield character
+                answer = "The local model isn't available at the moment. Your tasks and inbox are still here when it comes back."
+                async for character in type_out(answer):
+                    answer_parts.append(character); yield character
         except Exception:
             answer = "I couldn't generate a response right now. Check that Ollama is running on the Surface."
             async for character in type_out(answer):

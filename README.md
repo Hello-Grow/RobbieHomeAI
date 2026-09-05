@@ -44,6 +44,23 @@ Email, Slack and Discord are **configuration-ready but not connected yet**. That
 
 Install [Ollama](https://ollama.com/) on the Surface, select a model that fits its hardware, then set `HOME_AI_OLLAMA_MODEL` in `.env` (for example, the exact name returned by `ollama list`). Restart the API. Home AI detects availability at `/api/health`; it never sends your messages to a cloud AI provider.
 
+## Optional local natural voice (Kokoro)
+
+Home AI can replace the browser's basic voice with Kokoro, a free local ONNX speech model. It runs on the Surface CPU; the one-time model download is roughly 300 MB. No audio or text is sent to a voice API.
+
+1. From the activated backend virtual environment, install the new dependencies and download the model files:
+
+   ```powershell
+   cd C:\Users\zheng\OneDrive\Desktop\RobbieHomeAI\backend
+   .\.venv\Scripts\Activate.ps1
+   python -m pip install -r requirements.txt
+   python ..\scripts\setup_kokoro.py
+   ```
+
+2. Restart the backend and frontend. The chat card will show a **Local voice** picker when the model is ready. Start with `af_heart`, then try the other included American and British voices.
+
+3. If the browser prevents automatic sound after a response, select **Read aloud** once; browsers sometimes require a direct tap before allowing audio playback.
+
 ## Add a device agent
 
 1. Copy `agent/device_agent/config.example.json` to a private `config.json` on that device.
