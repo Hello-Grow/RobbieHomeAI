@@ -27,7 +27,7 @@ class OllamaProvider:
         if not settings.ollama_model:
             raise RuntimeError("No local model configured")
         async with httpx.AsyncClient(timeout=90) as client:
-            response = await client.post(f"{settings.ollama_url}/api/generate", json={"model": settings.ollama_model, "prompt": prompt, "stream": False})
+            response = await client.post(f"{settings.ollama_url}/api/generate", json={"model": settings.ollama_model, "prompt": prompt, "stream": False, "options": {"num_ctx": settings.ollama_num_ctx, "num_predict": settings.ollama_num_predict}})
             response.raise_for_status()
             return response.json()["response"]
 
@@ -37,7 +37,7 @@ class OllamaProvider:
         if not settings.ollama_model:
             raise RuntimeError("No local model configured")
         async with httpx.AsyncClient(timeout=90) as client:
-            async with client.stream("POST", f"{settings.ollama_url}/api/generate", json={"model": settings.ollama_model, "prompt": prompt, "stream": True}) as response:
+            async with client.stream("POST", f"{settings.ollama_url}/api/generate", json={"model": settings.ollama_model, "prompt": prompt, "stream": True, "options": {"num_ctx": settings.ollama_num_ctx, "num_predict": settings.ollama_num_predict}}) as response:
                 response.raise_for_status()
                 async for line in response.aiter_lines():
                     if line:

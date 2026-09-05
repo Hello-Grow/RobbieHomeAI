@@ -10,6 +10,8 @@ class Settings(BaseSettings):
     allowed_origins: str = "http://localhost:5173"
     ollama_url: str = "http://127.0.0.1:11434"
     ollama_model: str = ""
+    ollama_num_ctx: int = 4096
+    ollama_num_predict: int = 220
     gmail_client_id: str = ""
     gmail_client_secret: str = ""
     gmail_redirect_uri: str = "http://localhost:8000/api/integrations/email/gmail/callback"

@@ -12,8 +12,8 @@ export const streamChat = async (message: string) => {
   return response.body;
 };
 
-export const synthesizeVoice = async (text: string, voice: string) => {
-  const response = await fetch(base + '/api/voice/speak', {method:'POST', headers:{'X-API-Key':key(), 'Content-Type':'application/json'}, body:JSON.stringify({text, voice})});
+export const synthesizeVoice = async (text: string, voice: string, signal?: AbortSignal) => {
+  const response = await fetch(base + '/api/voice/speak', {method:'POST', headers:{'X-API-Key':key(), 'Content-Type':'application/json'}, body:JSON.stringify({text, voice, speed:1.12}), signal});
   if (!response.ok) throw new Error(await response.text());
   return response.blob();
 };

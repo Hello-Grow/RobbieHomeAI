@@ -6,6 +6,7 @@ from ...config import get_settings
 
 _engine = None
 _engine_lock = Lock()
+_synthesis_lock = Lock()
 
 
 class KokoroTTS:
@@ -33,6 +34,9 @@ class KokoroTTS:
         if voice not in self.voices:
             raise ValueError("Unsupported voice")
         import soundfile as sf
-        samples, sample_rate = self._get_engine().create(text, voice=voice, speed=speed, lang="en-us")
+        # The ONNX session is CPU-heavy and should only synthesize one reply at a time.
+        # This prevents overlapping requests from competing for the Surface's CPU.
+        with _synthesis_lock:
+            samples, sample_rate = self._get_engine().create(text, voice=voice, speed=speed, lang="en-us")
         output = BytesIO(); sf.write(output, samples, sample_rate, format="WAV")
         return output.getvalue()

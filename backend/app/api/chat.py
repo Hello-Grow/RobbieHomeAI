@@ -15,7 +15,9 @@ router = APIRouter(prefix="/api/chat", tags=["chat"], dependencies=[Depends(requ
 
 
 def assistant_prompt(db: Session, message: str) -> str:
-    return build_assistant_context(db) + """
+    fact_words = ("email", "gmail", "inbox", "message", "notification", "task", "todo", "schedule", "calendar", "device", "important", "happened", "while i was away", "summarize")
+    include_personal_facts = any(word in message.lower() for word in fact_words)
+    return build_assistant_context(db, include_personal_facts) + """
 
 You are Home AI: a private, local conversational companion that also happens to keep a home organized.
 
